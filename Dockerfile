@@ -96,4 +96,4 @@ COPY --chown=node:node package.json ./
 USER node
 
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "dist/worker.js"]
+CMD ["node", "dist/main.js"]
