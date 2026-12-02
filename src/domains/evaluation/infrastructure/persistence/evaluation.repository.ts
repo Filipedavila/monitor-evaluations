@@ -93,12 +93,14 @@ export class EvaluationRepository {
       evaluation.score = evaluationData.score;
       evaluation.createdAt = new Date(evaluationData.createdAt);
       evaluation.updatedAt = new Date(evaluationData.createdAt);
+      evaluation.tagCount = evaluationData.tagCount;
       const savedEvaluation = await queryRunner.manager.save(evaluation);
+
       await queryRunner.manager.query(
         `
-      UPDATE ${pageContextTable}
-      SET page_status = $1
-      WHERE page_id = $2;
+        UPDATE ${pageContextTable}
+        SET page_status = $1
+        WHERE page_id = $2;
       `,
         [PageStatus.EVALUATED, pageId],
       );
