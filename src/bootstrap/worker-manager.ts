@@ -9,6 +9,7 @@ import {
   createEvaluationPublicProcessor,
   attachEvaluationPublicWorkerEvents,
 } from '@evaluation/queues/workers/public/evaluation-public.worker';
+import { env } from '../config/env';
 
 export interface WorkerInfrastructure {
   workers: Worker[];
@@ -37,14 +38,14 @@ export function setupWorkers(container: AppContainer): WorkerInfrastructure {
 
   const privateWorker = new Worker(QUEUE_NAMES.EVAL_PRIVATE, privateProcessor, {
     connection,
-    concurrency: 2,
+    concurrency: env.PRIVATE_WORKER_CONCURRENCY,
     lockDuration: 180000,
   });
   attachEvaluationPrivateWorkerEvents(privateWorker, eventBus);
 
   const publicWorker = new Worker(QUEUE_NAMES.EVAL_PUBLIC, publicProcessor, {
     connection,
-    concurrency: 2,
+    concurrency: env.PUBLIC_WORKER_CONCURRENCY,
     lockDuration: 180000,
   });
   attachEvaluationPublicWorkerEvents(publicWorker, eventBus);
