@@ -8,7 +8,7 @@ export function createPublicPipeline(
   deps: EvaluationPublicWorkerDeps,
 ): EvaluationPipeline<EvaluationDTO> {
   return async (job, { config, journal, steps }) => {
-    const { pageId, url } = job.data;
+    const { pageId, url, userId } = job.data;
 
     // 1. Engine
     const rawResult = await steps.evaluateOrThrow(url);
@@ -25,6 +25,8 @@ export function createPublicPipeline(
       const newEvaluation = new Evaluation();
       newEvaluation.evaluationDate = new Date(evaluationDate);
       newEvaluation.pageId = pageId;
+      // The server uses it to tell the owner, and only the owner, that the evaluation ended
+      if (userId) newEvaluation.createdById = userId;
 
       const created = await deps.evaluationRepository.upsertEvaluation(
         newEvaluation,

@@ -64,6 +64,24 @@ describe('createPublicPipeline', () => {
       expect(contextId).toBe(PUBLIC_CONFIG.contextId);
     });
 
+    it('records the user of the job as the owner', async () => {
+      const { d, run } = setup({ data: { userId: 99 } });
+
+      await run();
+
+      const [evaluation] = d.repoUpsert.mock.calls[0] as [Evaluation];
+      expect(evaluation.createdById).toBe(99);
+    });
+
+    it('does not set createdById when the job has no user', async () => {
+      const { d, run } = setup({ data: { userId: undefined } });
+
+      await run();
+
+      const [evaluation] = d.repoUpsert.mock.calls[0] as [Evaluation];
+      expect(evaluation.createdById).toBeUndefined();
+    });
+
     it('journals the created evaluation and exposes its id on the job', async () => {
       const { h, run } = setup();
 
