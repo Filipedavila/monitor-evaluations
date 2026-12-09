@@ -30,6 +30,8 @@ const envSchema = z.object({
 
   PRIVATE_WORKER_CONCURRENCY: requiredPositiveInt,
   PUBLIC_WORKER_CONCURRENCY: requiredPositiveInt,
+  QUARTERLY_WORKER_CONCURRENCY: requiredPositiveInt.default(2),
+  UPLOAD_WORKER_CONCURRENCY: requiredPositiveInt.default(2),
 });
 
 export type Env = z.infer<typeof envSchema>;
