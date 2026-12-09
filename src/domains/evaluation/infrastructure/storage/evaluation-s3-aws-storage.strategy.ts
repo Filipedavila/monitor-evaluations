@@ -45,7 +45,7 @@ export class EvaluationS3StorageStrategy implements EvaluationStorage {
     }
 
     this.s3Client = new S3Client({
-      region: process.env.AWS_REGION || 'eu-west-3',
+      region: process.env.AWS_REGION,
     });
   }
 
