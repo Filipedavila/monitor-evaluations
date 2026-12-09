@@ -12,6 +12,17 @@ export interface EvaluationPrivateWorkerDeps extends BaseWorkerDeps {
   evaluationRepository: EvaluationRepository;
 }
 
+/**
+ * The metrics may still be on their way to ClickHouse: wait for the server to insert them
+ * (it flushes every minute) before removing them, and try again if that fails.
+ */
+const METRICS_ROLLBACK_OPTIONS = {
+  delay: 2 * 60 * 1000,
+  attempts: 3,
+  backoff: { type: 'exponential', delay: 60 * 1000 },
+  removeOnComplete: true,
+};
+
 export function createRollbackPrivateExecutor(
   deps: EvaluationPrivateWorkerDeps,
   logger: WorkerLogger,
@@ -23,14 +34,17 @@ export function createRollbackPrivateExecutor(
     const { websiteId, pageId } = job.data;
     const leftover: RollbackState = {};
 
-    if (state.failedMetricRedis) {
+    // Only for an evaluation of this job: another one keeps its metrics
+    if (state.isMetricsPublished && state.createdEvaluationId) {
       try {
         logger.warn(
           `Rollback: Removing failed metrics from Redis for evaluation ${state.createdEvaluationId}...`,
         );
-        const job = await deps.metricsRollbackQueue.add('rollback', {
-          evaluationId: state.createdEvaluationId,
-        });
+        const job = await deps.metricsRollbackQueue.add(
+          'rollback',
+          { evaluationId: state.createdEvaluationId },
+          METRICS_ROLLBACK_OPTIONS,
+        );
         if (!job) throw new Error('Failed to add rollback job to metricsRollbackQueue');
       } catch (error) {
         const msg = error instanceof Error ? error.message : String(error);

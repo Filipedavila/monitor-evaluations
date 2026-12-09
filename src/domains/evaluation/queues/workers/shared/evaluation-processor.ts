@@ -3,6 +3,7 @@ import { createRollbackPrivateExecutor } from '../private/rollback-executor.priv
 import { EvaluationPrivateWorkerDeps } from '../private/rollback-executor.private';
 import { context, propagation, SpanStatusCode } from '@opentelemetry/api';
 import { createFailureHandler } from './failure-handler';
+import { createPageClaim } from './page-claim';
 import { RollbackJournal } from './rollback/rollback-journal';
 import { createRollbackExecutor } from './rollback/rollback-executor';
 import { createSharedSteps } from './shared-steps';
@@ -75,6 +76,7 @@ export function createEvaluationProcessor<TResult>(
   const telemetry = createWorkerTelemetry(config.name);
   const steps = createSharedSteps(deps, config);
   const finalize = createFinalizer(deps, config, logger, telemetry);
+  const claimPage = createPageClaim(deps.dataSource, config.pageTable);
 
   return async function process(job: Job<EvaluationJobData, TResult, string>): Promise<TResult> {
     const parentContext = job.data.__otelContext
@@ -97,6 +99,14 @@ export function createEvaluationProcessor<TResult>(
         let outcome: JobOutcome = 'failure';
 
         try {
+          // First of all: no one else evaluates this page while we do
+          if (!(await claimPage(job.data.pageId, job.data.__claimed === true))) {
+            logger.warn(`Page ${job.data.pageId} is already being evaluated: job ${job.id} ends`);
+            outcome = 'success';
+            return undefined as TResult;
+          }
+          if (!job.data.__claimed) await job.updateData({ ...job.data, __claimed: true });
+
           const result = await pipeline(job, { config, logger, journal, steps });
 
           span.setStatus({ code: SpanStatusCode.OK });

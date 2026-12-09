@@ -44,6 +44,35 @@ describe('public worker flow', () => {
     jest.clearAllMocks();
   });
 
+  it('ends at once, without evaluating, when the page is already being evaluated', async () => {
+    const d = createDepsHarness();
+    primeHappyPath(d);
+    d.claim.mockResolvedValue([{ claimed: false, known: true }]);
+    const h = createJobHarness<EvaluationDTO>({ attempts: 3 });
+
+    await expect(createEvaluationPublicProcessor(d.deps)(h.job)).resolves.toBeUndefined();
+
+    expect(d.engineEvaluate).not.toHaveBeenCalled();
+    expect(d.repoUpsert).not.toHaveBeenCalled();
+    expect(d.query).not.toHaveBeenCalled();
+    expect(d.dlqAdd).not.toHaveBeenCalled();
+  });
+
+  it('takes the page before evaluating, and a retry knows it is its own', async () => {
+    const d = createDepsHarness();
+    primeHappyPath(d);
+    d.repoComplete.mockRejectedValueOnce(new Error('transient db error'));
+    const h = createJobHarness<EvaluationDTO>({ attempts: 3 });
+    const process = createEvaluationPublicProcessor(d.deps);
+
+    await expect(process(h.job)).rejects.toThrow('transient db error');
+    h.setAttemptsMade(1);
+    await process(h.job);
+
+    expect(firstCallOrder(d.claim)).toBeLessThan(firstCallOrder(d.engineEvaluate));
+    expect(d.claim.mock.calls.map(([, params]) => params[2])).toEqual([false, true]);
+  });
+
   it('processes a job end to end', async () => {
     const d = createDepsHarness();
     primeHappyPath(d);
@@ -301,24 +330,22 @@ describe('private worker flow', () => {
     expect(d.repoDelete).not.toHaveBeenCalled();
   });
 
-  // Known gap: publishMetrics is not journaled, so a failure after it never enqueues the
-  // metrics rollback. When the pipeline records the flag and the executor consumes it,
-  // change `it.failing` to `it`.
-  it.failing(
-    'rolls back the published Redis metrics when a later step fails on the last attempt',
-    async () => {
-      const d = createDepsHarness();
-      primeHappyPath(d);
-      d.emit.mockImplementation((event: string) => {
-        if (event === 'evaluation.completed') throw new Error('listener failed');
-      });
-      const h = createJobHarness<EvaluationDTO>({ attempts: 1 });
-      const process = createEvaluationPrivateProcessor(d.deps);
+  it('rolls back the published Redis metrics when a later step fails on the last attempt', async () => {
+    const d = createDepsHarness();
+    primeHappyPath(d);
+    d.emit.mockImplementation((event: string) => {
+      if (event === 'evaluation.completed') throw new Error('listener failed');
+    });
+    const h = createJobHarness<EvaluationDTO>({ attempts: 1 });
+    const process = createEvaluationPrivateProcessor(d.deps);
 
-      await expect(process(h.job)).rejects.toThrow('listener failed');
+    await expect(process(h.job)).rejects.toThrow('listener failed');
 
-      expect(d.publishMetrics).toHaveBeenCalledTimes(1);
-      expect(d.metricsRollbackAdd).toHaveBeenCalledWith('rollback', { evaluationId: 7 });
-    },
-  );
+    expect(d.publishMetrics).toHaveBeenCalledTimes(1);
+    expect(d.metricsRollbackAdd).toHaveBeenCalledWith(
+      'rollback',
+      { evaluationId: 7 },
+      expect.objectContaining({ delay: 120_000, attempts: 3 }),
+    );
+  });
 });

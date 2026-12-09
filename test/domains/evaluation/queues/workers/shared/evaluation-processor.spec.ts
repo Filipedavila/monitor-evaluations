@@ -364,7 +364,7 @@ describe('createEvaluationProcessor', () => {
         job: {
           attempts: 1,
           data: {
-            __rollback: journalState({ createdEvaluationId: 55, failedMetricRedis: true }),
+            __rollback: journalState({ createdEvaluationId: 55, isMetricsPublished: true }),
           },
         },
       });
@@ -382,7 +382,7 @@ describe('createEvaluationProcessor', () => {
         job: {
           attempts: 1,
           data: {
-            __rollback: journalState({ createdEvaluationId: 55, failedMetricRedis: true }),
+            __rollback: journalState({ createdEvaluationId: 55, isMetricsPublished: true }),
           },
         },
       });
@@ -390,7 +390,11 @@ describe('createEvaluationProcessor', () => {
 
       await expect(run(h.job)).rejects.toThrow('boom');
 
-      expect(d.metricsRollbackAdd).toHaveBeenCalledWith('rollback', { evaluationId: 55 });
+      expect(d.metricsRollbackAdd).toHaveBeenCalledWith(
+        'rollback',
+        { evaluationId: 55 },
+        expect.objectContaining({ delay: 120_000, attempts: 3 }),
+      );
       expect(d.repoDelete).toHaveBeenCalledWith(55);
     });
 
@@ -455,14 +459,18 @@ describe('createEvaluationRecovery', () => {
   it('uses the private rollback for the private worker', async () => {
     const d = createDepsHarness();
     const h = createJobHarness({
-      data: { __rollback: journalState({ createdEvaluationId: 55, failedMetricRedis: true }) },
+      data: { __rollback: journalState({ createdEvaluationId: 55, isMetricsPublished: true }) },
     });
     const recover = createEvaluationRecovery(d.deps, PRIVATE_CONFIG);
 
     await recover(h.job, new Error('stalled'));
 
     expect(createWorkerTelemetry).toHaveBeenCalledWith('private');
-    expect(d.metricsRollbackAdd).toHaveBeenCalledWith('rollback', { evaluationId: 55 });
+    expect(d.metricsRollbackAdd).toHaveBeenCalledWith(
+      'rollback',
+      { evaluationId: 55 },
+      expect.objectContaining({ delay: 120_000, attempts: 3 }),
+    );
   });
 
   it('still dead-letters a job that has no journal', async () => {

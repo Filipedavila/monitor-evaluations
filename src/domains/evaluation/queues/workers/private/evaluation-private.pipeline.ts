@@ -59,6 +59,8 @@ export function createPrivatePipeline(
     );
 
     // 7. Persistencia Redis strea, necessita rollback
+    // Recorded first: a publish that fails may still have reached the stream
+    await journal.recordMetricsPublished();
     await deps.evaluationPersister.publishMetrics({
       evaluationId,
       metrics: ingestionMetrics,

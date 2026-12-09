@@ -41,6 +41,8 @@ export interface AdditionalMetadata {
 export interface EvaluationJobData extends EvaluationMeta, PageMetadata, AdditionalMetadata {
   __otelContext?: Record<string, unknown>;
   __rollback;
+  /** This job already took its page: its retries do not have to wait for it */
+  __claimed?: boolean;
 }
 
 export interface SafePaths {

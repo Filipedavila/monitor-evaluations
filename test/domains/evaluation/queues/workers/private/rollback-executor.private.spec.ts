@@ -36,7 +36,7 @@ describe('createRollbackPrivateExecutor', () => {
   });
 
   describe('Redis metrics rollback', () => {
-    const stateWithMetrics = journalState({ createdEvaluationId: 55, failedMetricRedis: true });
+    const stateWithMetrics = journalState({ createdEvaluationId: 55, isMetricsPublished: true });
 
     it('enqueues a rollback job for the evaluation metrics', async () => {
       const { d, h, l, rollback } = setup({
@@ -45,7 +45,11 @@ describe('createRollbackPrivateExecutor', () => {
 
       await rollback(h.job);
 
-      expect(d.metricsRollbackAdd).toHaveBeenCalledWith('rollback', { evaluationId: 55 });
+      expect(d.metricsRollbackAdd).toHaveBeenCalledWith(
+        'rollback',
+        { evaluationId: 55 },
+        expect.objectContaining({ delay: 120_000, attempts: 3 }),
+      );
       expect(l.warn).toHaveBeenCalledWith(
         'Rollback: Removing failed metrics from Redis for evaluation 55...',
       );
@@ -67,7 +71,7 @@ describe('createRollbackPrivateExecutor', () => {
           evaluationId: 55,
           __rollback: journalState({
             createdEvaluationId: 55,
-            failedMetricRedis: true,
+            isMetricsPublished: true,
             storageWrites: [write(55, '2024-05-10')],
           }),
         },
@@ -85,7 +89,7 @@ describe('createRollbackPrivateExecutor', () => {
           evaluationId: 55,
           __rollback: journalState({
             createdEvaluationId: 55,
-            failedMetricRedis: true,
+            isMetricsPublished: true,
             storageWrites: [write(55, '2024-05-10')],
           }),
         },

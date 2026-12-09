@@ -100,6 +100,8 @@ export interface DepsHarness {
   repoDelete: jest.Mock;
   emit: jest.Mock;
   query: jest.Mock;
+  /** The query that takes the page, apart from the others */
+  claim: jest.Mock;
   metricsRollbackAdd: jest.Mock;
   publishMetrics: jest.Mock;
 }
@@ -116,6 +118,7 @@ export function createDepsHarness(): DepsHarness {
   const repoDelete = jest.fn().mockResolvedValue(undefined);
   const emit = jest.fn();
   const query = jest.fn().mockResolvedValue([]);
+  const claim = jest.fn().mockResolvedValue([{ claimed: true, known: true }]);
   const metricsRollbackAdd = jest.fn().mockResolvedValue({ id: 'rollback-1' });
   const publishMetrics = jest.fn().mockResolvedValue(undefined);
 
@@ -130,7 +133,10 @@ export function createDepsHarness(): DepsHarness {
       delete: repoDelete,
     },
     eventBus: { emit },
-    dataSource: { query },
+    dataSource: {
+      query: (sql: string, params: unknown[]) =>
+        sql.includes('WITH claimed') ? claim(sql, params) : query(sql, params),
+    },
     metricsRollbackQueue: { add: metricsRollbackAdd },
     evaluationPersister: { publishMetrics },
   } as unknown as EvaluationPrivateWorkerDeps;
@@ -148,6 +154,7 @@ export function createDepsHarness(): DepsHarness {
     repoDelete,
     emit,
     query,
+    claim,
     metricsRollbackAdd,
     publishMetrics,
   };

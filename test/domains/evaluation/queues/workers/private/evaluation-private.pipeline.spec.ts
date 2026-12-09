@@ -173,9 +173,10 @@ describe('createPrivatePipeline', () => {
 
       await run();
 
-      expect(Math.max(...h.updateData.mock.invocationCallOrder)).toBeLessThan(
-        firstCallOrder(d.storeSave),
-      );
+      // The metrics are the last write: journaled after the storage, before publishing
+      const journaled = h.updateData.mock.invocationCallOrder;
+      expect(journaled.at(-2)).toBeLessThan(firstCallOrder(d.storeSave));
+      expect(journaled.at(-1)).toBeLessThan(firstCallOrder(d.publishMetrics));
     });
   });
 
@@ -268,9 +269,7 @@ describe('createPrivatePipeline', () => {
   });
 
   describe('Redis metrics journaling', () => {
-    // Known gap: the pipeline never calls journal.recordMetricsPublished(), so a later
-    // failure cannot roll back the published metrics. When fixed, change `it.failing` to `it`.
-    it.failing('records in the journal that the metrics were published', async () => {
+    it('records in the journal that the metrics were published', async () => {
       const { h, run } = setup();
 
       await run();
