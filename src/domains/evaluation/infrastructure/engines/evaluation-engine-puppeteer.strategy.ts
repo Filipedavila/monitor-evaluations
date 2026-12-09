@@ -9,12 +9,10 @@ import { EvaluationEngine } from '../../contracts/evaluation-engine.contract';
 import { createLogger } from '@infrastructure/logger/logger';
 
 const driver = new PuppeteerFingerprintDriver({
-  useCluster: false,
   launchOptions: {
     headless: true,
     args: ['--disable-blink-features=AutomationControlled'],
   },
-  chromeUrl: 'ws://localhost:49999',
 });
 const QUALWEB_START_TIMEOUT = 30_000;
 
@@ -101,10 +99,12 @@ export class QualWebPuppeteerEngine implements EvaluationEngine {
         {
           maxConcurrency: 1,
           timeout: QUALWEB_START_TIMEOUT,
+          mode: 'single',
         },
         {
           headless: true,
           args: BROWSER_ARGS,
+          browserWSEndpoint: 'ws://browserless:3000',
         },
       );
 
