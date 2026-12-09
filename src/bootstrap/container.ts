@@ -17,6 +17,7 @@ import { QualWebPlaywrightEngine } from '@evaluation/infrastructure/engines/eval
 import { EvaluationStreamStrategy } from '@evaluation/infrastructure/messaging/evaluation-stream.strategy';
 import { EvaluationS3StorageStrategy } from '@evaluation/infrastructure/storage/evaluation-s3-aws-storage.strategy';
 import { EvaluationEngine } from '@/domains/evaluation/contracts/evaluation-engine.contract';
+import { UploadedReportStorage } from '@evaluation/infrastructure/storage/uploaded-report.storage';
 
 export interface AppContainer {
   dataSource: DataSource;
@@ -28,6 +29,7 @@ export interface AppContainer {
   evaluationParser: EvaluationParserService;
   evaluationPersister: EvaluationStreamStrategy;
   evaluationRepository: EvaluationRepository;
+  uploadedReports: UploadedReportStorage;
 }
 
 export async function createContainer(env: Env): Promise<AppContainer> {
@@ -73,5 +75,6 @@ export async function createContainer(env: Env): Promise<AppContainer> {
     evaluationParser,
     evaluationPersister,
     evaluationRepository,
+    uploadedReports: new UploadedReportStorage(),
   };
 }

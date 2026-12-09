@@ -2,6 +2,7 @@ import { Job, Worker } from 'bullmq';
 import { FinalFailureHandler } from '../worker.types';
 import { EvaluationJobData } from '@evaluation/types';
 import { EvaluationEventBus } from '@events/evaluation-events';
+import type { UploadJobData } from '../../upload/upload.types';
 import { createLogger } from '@logger/logger';
 
 export interface WorkerEventsOptions<TResult> {
@@ -41,4 +42,26 @@ export function attachEvaluationWorkerEvents<TResult>(
       });
     });
   }
+}
+
+/**
+ * Uploaded reports. The server follows these jobs through the queue's own events, so here
+ * they are logged, and a job that stalled for good is closed.
+ */
+export function attachUploadWorkerEvents(
+  worker: Worker<UploadJobData>,
+  recoverStalledJob: (job: Job<UploadJobData>, error: Error) => Promise<void>,
+): void {
+  const logger = createLogger('EvaluationUploadWorker');
+
+  worker.on('active', (job) => logger.log(`🏃 Job ${job.id} started processing.`));
+  worker.on('completed', (job) => logger.log(`Job ${job.id} completed successfully!`));
+  worker.on('failed', (job, error) => {
+    if (!job || !error.message.includes(STALLED_LIMIT_MESSAGE)) return;
+
+    logger.error(`Job ${job.id} failed due to stall; executing rollback from journal.`);
+    recoverStalledJob(job, error).catch((recoveryError: unknown) => {
+      logger.error(`Recovery for job ${job.id} failed: ${String(recoveryError)}`);
+    });
+  });
 }
